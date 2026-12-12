@@ -1,0 +1,8 @@
+/printwire
+/printwire.exe
+*.test
+*.out
+.tmp*
+.idea/
+.vscode/
+.DS_Store
