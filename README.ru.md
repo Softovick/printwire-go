@@ -15,6 +15,17 @@ Go-набор для драйверов принтеров. Первый дра�
 [![CI](https://github.com/softovick/printwire-go/actions/workflows/ci.yml/badge.svg)](https://github.com/softovick/printwire-go/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+## Принтер
+
+<p align="center">
+  <img src="assets/mxw01-ru.svg" alt="Стилизованный MXW01 BLE-термопринтер" width="640">
+</p>
+
+Проверенный экземпляр — **MXW01 / FunPrint** с BLE. Это клоны без единого
+производителя и официальной страницы; экземпляр для тестов куплен по
+[этому объявлению на Ozon](https://www.ozon.ru/product/mini-printer-5086709327-termotransfernyy-monohromnyy-5538669832/).
+Иллюстрация обезличенная, не фото продавца.
+
 ## Документация
 
 - [Архитектура и добавление драйверов/транспортов](docs/ru/architecture.md)
