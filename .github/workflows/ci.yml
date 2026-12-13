@@ -37,9 +37,9 @@ jobs:
             asset: printwire-linux-amd64
           - os: windows-latest
             asset: printwire-windows-amd64.exe
-          - os: macos-13
+          - os: macos-15-intel
             asset: printwire-darwin-amd64
-          - os: macos-14
+          - os: macos-15
             asset: printwire-darwin-arm64
     runs-on: ${{ matrix.os }}
     steps:
