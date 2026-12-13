@@ -70,7 +70,7 @@ func (p *Printer) PrintImageFile(path string, opt ImageOptions, job Job) error {
 }
 
 // PrintBitmap prints a prepared bitmap. With label paper the bitmap is
-// centered on one label and the label gap is appended.
+// centered on one label and the printer positions to the next gap.
 func (p *Printer) PrintBitmap(bm *Bitmap, job Job) error {
 	if bm == nil || bm.Height <= 0 {
 		return fmt.Errorf("mxw01: empty bitmap")
@@ -90,9 +90,8 @@ func (p *Printer) PrintBitmap(bm *Bitmap, job Job) error {
 	return p.print(bm, job)
 }
 
-// PrintLabel prints one label. The bitmap is centered vertically on the label
-// and followed by the configured gap. The first label must already be aligned
-// under the head: the printer has no gap sensor.
+// PrintLabel prints one label. The bitmap is centered vertically on the label;
+// the printer stops at the next gap using the pitch learned by Calibrate.
 func (p *Printer) PrintLabel(bm *Bitmap, job Job) error {
 	job = job.defaults()
 	if !job.Paper.IsLabel() {
@@ -102,9 +101,22 @@ func (p *Printer) PrintLabel(bm *Bitmap, job Job) error {
 	if err != nil {
 		return err
 	}
-	out.AppendBlank(job.Paper.Gap)
 	job.Feed = -1
 	return p.print(out, job)
+}
+
+// Calibrate learns the label pitch and positions to the first gap. Use gap
+// label paper; on continuous paper the printer cannot complete calibration.
+func (p *Printer) Calibrate() error {
+	ack, err := p.requestTail(CmdLearn, []byte{0}, 0x00, 30*time.Second)
+	if err != nil {
+		return err
+	}
+	if len(ack) > 0 && ack[0] != 0 {
+		return &ProtocolError{Command: CmdLearn, Payload: ack}
+	}
+	time.Sleep(700 * time.Millisecond)
+	return p.sendControlTail(CmdFeed, []byte{0, 0}, 0x00)
 }
 
 // PrintLabels prints count labels using render to produce each one.
@@ -171,14 +183,11 @@ func (p *Printer) print(bm *Bitmap, job Job) error {
 		return err
 	}
 
-	mode := Mode1bppNoEject
-	if bm.Gray {
-		mode = Mode4bpp
-	}
+	mode, tail := printMode(bm.Gray, job.Paper.IsLabel())
 	lines := bm.Height
-	ack, err := p.request(CmdPrint, []byte{
+	ack, err := p.requestTail(CmdPrint, []byte{
 		byte(lines), byte(lines >> 8), byte(Width / 8), mode,
-	}, 3*time.Second)
+	}, tail, 3*time.Second)
 	if err != nil {
 		return err
 	}
@@ -201,7 +210,7 @@ func (p *Printer) print(bm *Bitmap, job Job) error {
 
 	w := p.addWaiter()
 	defer p.removeWaiter(w)
-	if err := p.sendControl(CmdFlush, []byte{0}); err != nil {
+	if err := p.sendControlTail(CmdFlush, []byte{0}, tail); err != nil {
 		return err
 	}
 	perLine := 15 * time.Millisecond
@@ -238,6 +247,16 @@ func (p *Printer) stream(data []byte, rowBytes int, pace time.Duration) (byte, e
 		time.Sleep(pace)
 	}
 	return checksum, nil
+}
+
+func printMode(gray, label bool) (mode, tail byte) {
+	if label {
+		return ModeLabelGap, 0x00
+	}
+	if gray {
+		return Mode4bpp, 0x00
+	}
+	return Mode1bpp, 0x00
 }
 
 func (p *Printer) writeData(chunk []byte) error {

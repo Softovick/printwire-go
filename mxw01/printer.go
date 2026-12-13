@@ -347,16 +347,24 @@ func (p *Printer) wait(w *waiter, command byte, timeout time.Duration) ([]byte, 
 }
 
 func (p *Printer) request(command byte, payload []byte, timeout time.Duration) ([]byte, error) {
+	return p.requestTail(command, payload, 0xFF, timeout)
+}
+
+func (p *Printer) requestTail(command byte, payload []byte, tail byte, timeout time.Duration) ([]byte, error) {
 	w := p.addWaiter()
 	defer p.removeWaiter(w)
-	if err := p.sendControl(command, payload); err != nil {
+	if err := p.sendControlTail(command, payload, tail); err != nil {
 		return nil, err
 	}
 	return p.wait(w, command, timeout)
 }
 
 func (p *Printer) sendControl(command byte, payload []byte) error {
-	if _, err := p.control.WriteWithoutResponse(Frame(command, payload)); err != nil {
+	return p.sendControlTail(command, payload, 0xFF)
+}
+
+func (p *Printer) sendControlTail(command byte, payload []byte, tail byte) error {
+	if _, err := p.control.WriteWithoutResponse(FrameTail(command, payload, tail)); err != nil {
 		return fmt.Errorf("mxw01: command %#02x: %w", command, err)
 	}
 	return nil

@@ -129,15 +129,19 @@ err := p.PrintImageFile("photo.png", opt, mxw01.DefaultJob(mxw01.Roll58))
 ```go
 paper := mxw01.Label50x30
 job := mxw01.DefaultJob(paper)
+if err := p.Calibrate(); err != nil { // один раз на рулон с зазорами
+    return err
+}
 err := p.PrintLabels(3, job, func(i int) (*mxw01.Bitmap, error) {
     return mxw01.RenderText(fmt.Sprintf("Label %d", i+1),
         mxw01.TextOptions{SizePt: 12, Align: mxw01.AlignCenter}, paper)
 })
 ```
 
-Этикетки позиционные: у принтера **нет датчика зазора**. Перед печатью
-совместите первую этикетку с головкой; дальше драйвер добавляет `Gap` строк
-из пресета. Для одной этикетки используйте `PrintLabel`.
+Этикетки используют датчик зазора принтера. Запустите `Calibrate` один раз на
+рулон: он отправляет `B2`, обучает шаг этикеток и `A3`, позиционируя к первому
+зазору. Печать идёт режимом `0x03`; принтер останавливается на каждом зазоре.
+Для одной этикетки используйте `PrintLabel`.
 
 ## CLI
 
@@ -148,6 +152,7 @@ printwire scan
 printwire status
 printwire battery
 printwire version
+printwire calibrate
 printwire text -paper label50x30 -size 12 -align center "Привет!"
 printwire image -paper roll58 -dither floyd photo.png
 printwire image -gray -fit cover poster.jpg
@@ -182,14 +187,16 @@ printwire keepalive -interval 5m
 | Управление | `AE01`, write without response |
 | Уведомления | `AE02`, notify |
 | Данные изображения | `AE03`, write without response |
-| Кадр | `22 21 cmd 00 len_le payload crc8 ff` |
+| Кадр | `22 21 cmd 00 len_le payload crc8 tail` (`ff` управление, `00` печать) |
 | CRC | полином `0x07`, init `0`, без отражения |
 | Растр | 1bpp 48 байт/строку, LSB первый; 4bpp 192 байта/строку, старший ниббл первый |
 | Разрешение | 8 точек/мм |
 
 Последовательность печати: `A9` (строки, `0x30`, режим) → растр в `AE03` →
-`AD` flush → `AA` завершение. Режим `0x00` автоматически выдвигает бумагу,
-`0x01` (используется здесь) — почти нет, `0x02` — 4bpp серый. Payload `AA`:
+`AD` flush → `AA` завершение. Режим `0x00` — обычный 1bpp (используется
+здесь), `0x01` оставляет удлинённый хвост на прошивке `1.9.3.1.2`, `0x02` —
+4bpp серый, `0x03` — этикетка с зазором. Команды печати используют хвост
+`00`. Payload `AA`:
 `00 <crc8(растра)> <crc8(растра)>`; драйвер сравнивает его с отправленным.
 
 Статус индексируется по кадру, а не по payload: состояние `[6]`, питание

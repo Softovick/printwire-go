@@ -129,15 +129,19 @@ Use `ImageOptions{Gray: true}` for the printer's native 16-level 4bpp mode.
 ```go
 paper := mxw01.Label50x30
 job := mxw01.DefaultJob(paper)
+if err := p.Calibrate(); err != nil { // once per gap-label roll
+    return err
+}
 err := p.PrintLabels(3, job, func(i int) (*mxw01.Bitmap, error) {
     return mxw01.RenderText(fmt.Sprintf("Label %d", i+1),
         mxw01.TextOptions{SizePt: 12, Align: mxw01.AlignCenter}, paper)
 })
 ```
 
-Labels are positional: the printer has **no gap sensor**. Align the first
-label under the head before printing; subsequent labels are spaced by the
-preset's `Gap` rows. For a single label use `PrintLabel`.
+Gap labels use the printer's sensor. Run `Calibrate` once per roll: it sends
+`B2` to learn the label pitch and `A3` to position to the first gap. Printing
+then uses mode `0x03`; the printer stops at each gap. For a single label use
+`PrintLabel`.
 
 ## CLI
 
@@ -148,6 +152,7 @@ printwire scan
 printwire status
 printwire battery
 printwire version
+printwire calibrate
 printwire text -paper label50x30 -size 12 -align center "Привет!"
 printwire image -paper roll58 -dither floyd photo.png
 printwire image -gray -fit cover poster.jpg
@@ -182,14 +187,16 @@ centered with white margins. Custom media can be described with `Paper`.
 | Control | `AE01`, write without response |
 | Notifications | `AE02`, notify |
 | Image data | `AE03`, write without response |
-| Frame | `22 21 cmd 00 len_le payload crc8 ff` |
+| Frame | `22 21 cmd 00 len_le payload crc8 tail` (`ff` control, `00` print) |
 | CRC | poly `0x07`, init `0`, no reflection |
 | Raster | 1bpp 48 bytes/row, LSB first; 4bpp 192 bytes/row, high nibble first |
 | Resolution | 8 dots/mm |
 
 Printing sequence: `A9` request (lines, `0x30`, mode) → raster on
-`AE03` → `AD` flush → `AA` completion. Mode `0x00` ejects paper automatically,
-`0x01` (used here) does not, and `0x02` is 4bpp grayscale. The `AA` payload is
+`AE03` → `AD` flush → `AA` completion. Mode `0x00` is the normal 1bpp mode
+(used here); `0x01` leaves a longer paper tail on firmware `1.9.3.1.2`; `0x02`
+is 4bpp grayscale; `0x03` is gap-label mode. Print commands use tail `00`. The
+`AA` payload is
 `00 <crc8(raster)> <crc8(raster)>`; the driver compares it to what it sent.
 
 The status frame is indexed on the frame, not the payload: state `[6]`, supply

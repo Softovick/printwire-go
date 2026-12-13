@@ -16,6 +16,31 @@ func TestFrame(t *testing.T) {
 	}
 }
 
+func TestFrameTail(t *testing.T) {
+	learn := FrameTail(CmdLearn, []byte{0}, 0)
+	wantLearn := []byte{0x22, 0x21, 0xB2, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00}
+	if !bytes.Equal(learn, wantLearn) {
+		t.Fatalf("learn frame = % x, want % x", learn, wantLearn)
+	}
+	position := FrameTail(CmdFeed, []byte{0, 0}, 0)
+	wantPosition := []byte{0x22, 0x21, 0xA3, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00}
+	if !bytes.Equal(position, wantPosition) {
+		t.Fatalf("position frame = % x, want % x", position, wantPosition)
+	}
+}
+
+func TestPrintMode(t *testing.T) {
+	if mode, tail := printMode(false, false); mode != Mode1bpp || tail != 0 {
+		t.Fatalf("continuous mode = %#x tail %#x", mode, tail)
+	}
+	if mode, tail := printMode(false, true); mode != ModeLabelGap || tail != 0 {
+		t.Fatalf("label mode = %#x tail %#x", mode, tail)
+	}
+	if mode, tail := printMode(true, true); mode != ModeLabelGap || tail != 0 {
+		t.Fatalf("label gray mode = %#x tail %#x", mode, tail)
+	}
+}
+
 func TestNotification(t *testing.T) {
 	raw := []byte{0x22, 0x21, 0xA1, 0x03, 0x02, 0x00, 0x11, 0x22, 0x00}
 	n, ok := ParseNotification(raw)

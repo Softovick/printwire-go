@@ -72,8 +72,8 @@ printwire image -paper label50x30 -fit none -dither none -copies 3 label.png
 
 `FitNone` does no resampling and adds no margins. The image must be at most
 384 dots wide and, for a label, at most one label tall. Narrower images are
-centered; shorter label images are centered vertically. The label gap is added
-by `PrintLabel`/`PrintImage`, so do not include it in the source image.
+centered; shorter label images are centered vertically. The printer positions to
+the next gap after `Calibrate`, so do not include gap rows in the source image.
 
 ### Exact canvas sizes
 
@@ -136,10 +136,9 @@ err := p.PrintLabels(3, mxw01.DefaultJob(paper), func(i int) (*mxw01.Bitmap, err
 })
 ```
 
-There is **no gap sensor**. Align the first label under the head before
-printing; the driver emits `LabelHeight + Gap` rows per label. The gap is
-appended after every label, including the last, so the next label starts at the
-head.
+Gap labels use the printer's sensor. Run `Calibrate` once per roll: `B2` learns
+the pitch and `A3` positions to the first gap. Printing uses mode `0x03`; the
+printer stops at each gap.
 
 `PrintLabel` handles one label; `PrintLabels` renders and prints a batch.
 `PrintBitmap` with label paper routes to the same path.

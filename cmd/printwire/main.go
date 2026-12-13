@@ -43,6 +43,8 @@ func main() {
 		err = battery(os.Args[2:])
 	case "version":
 		err = version(os.Args[2:])
+	case "calibrate":
+		err = calibrate(os.Args[2:])
 	case "text":
 		err = text(os.Args[2:])
 	case "image":
@@ -70,6 +72,7 @@ Usage:
   printwire status    [-addr NAME] [-timeout 20s]
   printwire battery   [-addr NAME]
   printwire version   [-addr NAME]
+  printwire calibrate [-addr NAME]
   printwire text      [-paper roll58|roll40|label50x30|...] [-size 12] [-bold]
                       [-align left|center|right] [-copies 1] [-feed 80] "text"
   printwire image     [-paper ...] [-dither floyd|atkinson|none] [-threshold 128]
@@ -81,6 +84,22 @@ Usage:
 Common flags: -addr, -timeout
 `)
 	os.Exit(2)
+}
+
+func calibrate(args []string) error {
+	fs := flag.NewFlagSet("calibrate", flag.ExitOnError)
+	c := addCommon(fs)
+	fs.Parse(args)
+	p, err := c.open()
+	if err != nil {
+		return err
+	}
+	defer p.Close()
+	if err := p.Calibrate(); err != nil {
+		return err
+	}
+	fmt.Println("calibrated")
+	return nil
 }
 
 func scan(args []string) error {
