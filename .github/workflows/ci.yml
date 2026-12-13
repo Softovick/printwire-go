@@ -35,6 +35,8 @@ jobs:
         include:
           - os: ubuntu-latest
             asset: printwire-linux-amd64
+          - os: ubuntu-24.04-arm
+            asset: printwire-linux-arm64
           - os: windows-latest
             asset: printwire-windows-amd64.exe
           - os: macos-15-intel
