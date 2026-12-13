@@ -210,11 +210,10 @@ func mustUUID(s string) bluetooth.UUID {
 func connect(device Device) (*Printer, error) {
 	adapter := bluetooth.DefaultAdapter
 
-	mac, err := bluetooth.ParseMAC(device.Address)
+	address, err := connectAddress(device)
 	if err != nil {
-		return nil, fmt.Errorf("mxw01: parse address %q: %w", device.Address, err)
+		return nil, err
 	}
-	address := bluetooth.Address{MACAddress: bluetooth.NewMACAddress(mac, false)}
 
 	dev, err := adapter.Connect(address, bluetooth.ConnectionParams{})
 	if err != nil {
